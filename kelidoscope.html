@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Architectural Stained-Glass Kaleidoscope</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: #080a0f;
+      color: #e6edf3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 12px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      background: #141923;
+      border: 1px solid #2b3344;
+      padding: 10px 18px;
+      border-radius: 10px;
+      align-items: center;
+    }
+    label { font-size: 13px; display: flex; align-items: center; gap: 8px; }
+    canvas {
+      border-radius: 50%;
+      border: 4px solid #2b3344;
+      box-shadow: 0 0 40px rgba(88, 166, 255, 0.2);
+      cursor: move;
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <label>
+      Mirrors (n):
+      <input id="mirrors" type="range" min="6" max="24" step="2" value="12" />
+      <span id="mirrorsVal">12</span>
+    </label>
+    <label>
+      Fractal Depth:
+      <input id="depth" type="range" min="1" max="4" value="3" />
+      <span id="depthVal">3</span>
+    </label>
+    <label>
+      Spin Speed:
+      <input id="speed" type="range" min="0" max="5" step="0.2" value="1.2" />
+    </label>
+  </div>
+
+  <canvas id="kaleido" width="640" height="640"></canvas>
+
+  <script>
+    const canvas = document.getElementById("kaleido");
+    const ctx = canvas.getContext("2d");
+    const mirrorsInput = document.getElementById("mirrors");
+    const depthInput = document.getElementById("depth");
+    const speedInput = document.getElementById("speed");
+
+    const PHI = (1 + Math.sqrt(5)) / 2;
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const radius = 310;
+
+    let angleOffset = 0;
+    let pointerShift = 0.5;
+
+    canvas.addEventListener("pointermove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const dx = (e.clientX - rect.left - cx) / radius;
+      const dy = (e.clientY - rect.top - cy) / radius;
+      pointerShift = Math.hypot(dx, dy);
+    });
+
+    function drawFractalCrystal(r1, r2, spread, level, maxLevel, time) {
+      const midR = r1 + (r2 - r1) / PHI;
+      const wave = Math.sin(time * 1.5 + level + pointerShift * 3) * 0.25;
+
+      ctx.beginPath();
+      ctx.moveTo(r1, 0);
+      ctx.quadraticCurveTo(
+        midR,
+        Math.sin(spread + wave) * r2 * 0.6,
+        r2 * Math.cos(spread * 0.5),
+        r2 * Math.sin(spread * 0.5)
+      );
+      ctx.lineTo(r1 * Math.cos(spread), r1 * Math.sin(spread));
+      ctx.closePath();
+
+      const hue = (time * 25 + level * 65 + pointerShift * 140) % 360;
+      ctx.fillStyle = `hsla(${hue}, 85%, 55%, 0.45)`;
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.lineWidth = Math.max(0.7, 2.2 - level * 0.4);
+      ctx.stroke();
+
+      if (level < maxLevel) {
+        drawFractalCrystal(r1, midR, spread * 0.65, level + 1, maxLevel, time);
+        drawFractalCrystal(midR, r2, spread * 0.65, level + 1, maxLevel, time);
+      }
+    }
+
+    function animate(ms) {
+      const time = ms * 0.001;
+      const n = Number(mirrorsInput.value);
+      const maxDepth = Number(depthInput.value);
+      const speed = Number(speedInput.value);
+
+      document.getElementById("mirrorsVal").textContent = n;
+      document.getElementById("depthVal").textContent = maxDepth;
+
+      angleOffset += 0.015 * speed;
+
+      ctx.fillStyle = "#080a0f";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const wedgeAngle = (Math.PI * 2) / n;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      ctx.rotate(angleOffset * 0.15);
+
+      for (let i = 0; i < n; i++) {
+        ctx.save();
+        ctx.rotate(i * wedgeAngle);
+
+        if (i % 2 === 1) {
+          ctx.scale(1, -1);
+          ctx.rotate(-wedgeAngle);
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, 0, wedgeAngle + 0.005);
+        ctx.closePath();
+        ctx.clip();
+
+        const swing = Math.sin(angleOffset) * (wedgeAngle * 0.35);
+        ctx.rotate(-wedgeAngle * 0.25 + swing);
+        drawFractalCrystal(15, radius, wedgeAngle * 1.6, 1, maxDepth, time);
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(animate);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
